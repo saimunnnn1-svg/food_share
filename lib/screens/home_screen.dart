@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../models/food_post_model.dart';
 import '../models/user_model.dart';
 
-/// Presentation-only wrapper combining a [FoodPostModel] with sample
-/// distance text for UI preview until GPS/backend integration is added.
+/// Presentation-only wrapper pairing a [FoodPostModel] with sample distance
+/// metadata until GPS and backend distance calculation are implemented.
 class _SampleFoodListing {
   final FoodPostModel post;
   final double sampleDistanceKm;
@@ -15,7 +15,7 @@ class _SampleFoodListing {
   });
 }
 
-/// Initial HomeScreen UI wireframe for FoodShare using sample data.
+/// Initial Material 3 HomeScreen UI for FoodShare using sample data.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -59,10 +59,8 @@ class HomeScreen extends StatelessWidget {
     ),
   };
 
-  /// Builds sample leftover food posts for the initial UI preview.
-  List<_SampleFoodListing> _buildSampleListings() {
-    final DateTime now = DateTime.now();
-
+  /// Builds 5 sample leftover food posts (4 active, 1 expired) for UI preview.
+  List<_SampleFoodListing> _buildSampleListings(DateTime now) {
     return [
       _SampleFoodListing(
         sampleDistanceKm: 0.4,
@@ -72,7 +70,7 @@ class HomeScreen extends StatelessWidget {
           donorName: _sampleDonors['donor_1']?.name ?? 'Community Donor',
           title: 'Rice and Chicken',
           quantity: '3 plates',
-          expiryTime: now.add(const Duration(hours: 3)),
+          expiryTime: now.add(const Duration(hours: 2, minutes: 45)),
           lat: 23.7461,
           lng: 90.3742,
           status: 'available',
@@ -87,7 +85,7 @@ class HomeScreen extends StatelessWidget {
           donorName: _sampleDonors['donor_2']?.name ?? 'Community Donor',
           title: 'Vegetable Khichuri',
           quantity: '4 boxes',
-          expiryTime: now.add(const Duration(hours: 4)),
+          expiryTime: now.add(const Duration(hours: 4, minutes: 10)),
           lat: 23.7485,
           lng: 90.3760,
           status: 'available',
@@ -102,7 +100,7 @@ class HomeScreen extends StatelessWidget {
           donorName: _sampleDonors['donor_3']?.name ?? 'Community Donor',
           title: 'Fresh Seasonal Fruits',
           quantity: '2 kg basket',
-          expiryTime: now.add(const Duration(hours: 8)),
+          expiryTime: now.add(const Duration(hours: 7, minutes: 20)),
           lat: 23.7440,
           lng: 90.3715,
           status: 'available',
@@ -117,33 +115,116 @@ class HomeScreen extends StatelessWidget {
           donorName: _sampleDonors['donor_4']?.name ?? 'Community Donor',
           title: 'Homemade Bread',
           quantity: '6 pieces',
-          expiryTime: now.add(const Duration(hours: 6)),
+          expiryTime: now.add(const Duration(minutes: 50)),
           lat: 23.7502,
           lng: 90.3790,
           status: 'available',
           createdAt: now.subtract(const Duration(hours: 1, minutes: 20)),
         ),
       ),
+      _SampleFoodListing(
+        sampleDistanceKm: 0.9,
+        post: FoodPostModel(
+          postId: 'post_5',
+          donorId: 'donor_1',
+          donorName: _sampleDonors['donor_1']?.name ?? 'Community Donor',
+          title: 'Evening Vegetable Rolls',
+          quantity: '5 pieces',
+          expiryTime: now.subtract(const Duration(minutes: 45)),
+          lat: 23.7461,
+          lng: 90.3742,
+          status: 'expired',
+          createdAt: now.subtract(const Duration(hours: 5)),
+        ),
+      ),
     ];
   }
 
-  /// Shows a preview SnackBar when the user taps "Request Food".
+  /// Shows a UI-only confirmation SnackBar when a user taps "Accept / Request Food".
   void _handleRequestTap(BuildContext context, FoodPostModel post) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Request action selected for ${post.title}!'),
+          content: Text('Demo: Your interest in ${post.title} has been recorded.'),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
         ),
       );
   }
 
+  /// Opens a Material 3 bottom sheet explaining the upcoming Share Food flow.
+  void _showShareFoodSheet(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.volunteer_activism_rounded,
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Share Extra Food',
+                        style: textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Creating and publishing real food donations (including food details, expiry time, photo upload, and pickup area) will be implemented in a future phase.',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    child: const Text('Close'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final List<_SampleFoodListing> sampleListings = _buildSampleListings();
+    final DateTime now = DateTime.now();
+    final List<_SampleFoodListing> sampleListings = _buildSampleListings(now);
 
     return Scaffold(
       appBar: AppBar(
@@ -161,49 +242,85 @@ class HomeScreen extends StatelessWidget {
               child: Icon(
                 Icons.volunteer_activism_rounded,
                 color: colorScheme.primary,
-                size: 22,
+                size: 20,
               ),
             ),
             const SizedBox(width: 10),
-            Text(
-              'FoodShare',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: colorScheme.onSurface,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'FoodShare',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 18,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.location_on_outlined,
+                        size: 13,
+                        color: colorScheme.primary,
+                      ),
+                      const SizedBox(width: 3),
+                      Flexible(
+                        child: Text(
+                          'Nearby Neighbors',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ],
         ),
         actions: [
-          // Visual-only notification and profile icons for the initial wireframe.
+          // Visual-only placeholder until notifications are implemented.
           IconButton(
             onPressed: () {},
-            tooltip: 'Notifications (preview)',
+            tooltip: 'Notifications (preview only)',
             icon: const Icon(Icons.notifications_outlined),
-          ),
-          IconButton(
-            onPressed: () {},
-            tooltip: 'Profile (preview)',
-            icon: const Icon(Icons.account_circle_outlined),
           ),
           const SizedBox(width: 4),
         ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _showShareFoodSheet(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Share Food'),
       ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
               children: [
                 _WelcomeBanner(colorScheme: colorScheme),
-                const SizedBox(height: 14),
-                _SampleLocationCard(colorScheme: colorScheme),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 _SectionHeader(
                   title: 'Available Food',
-                  countLabel: '${sampleListings.length} sample posts',
+                  badgeLabel: 'Sample Data (${sampleListings.length})',
                   colorScheme: colorScheme,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Sample listings for UI preview — not connected to live Firebase data.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 for (final item in sampleListings) ...[
@@ -211,6 +328,7 @@ class HomeScreen extends StatelessWidget {
                     post: item.post,
                     donor: _sampleDonors[item.post.donorId],
                     sampleDistanceKm: item.sampleDistanceKm,
+                    referenceTime: now,
                     onRequestTap: () => _handleRequestTap(context, item.post),
                   ),
                   const SizedBox(height: 12),
@@ -272,68 +390,15 @@ class _WelcomeBanner extends StatelessWidget {
   }
 }
 
-/// Displays a clearly labeled sample/demo location without requesting GPS.
-class _SampleLocationCard extends StatelessWidget {
-  final ColorScheme colorScheme;
-
-  const _SampleLocationCard({required this.colorScheme});
-
-  @override
-  Widget build(BuildContext context) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: colorScheme.secondaryContainer.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: colorScheme.primary.withValues(alpha: 0.2),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.location_on_outlined,
-            color: colorScheme.primary,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Sample Location (Demo)',
-                  style: textTheme.labelMedium?.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Dhanmondi, Dhaka • Demo area only (GPS not enabled)',
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Header row for the available food posts list.
+/// Header row for the food listings section.
 class _SectionHeader extends StatelessWidget {
   final String title;
-  final String countLabel;
+  final String badgeLabel;
   final ColorScheme colorScheme;
 
   const _SectionHeader({
     required this.title,
-    required this.countLabel,
+    required this.badgeLabel,
     required this.colorScheme,
   });
 
@@ -358,7 +423,7 @@ class _SectionHeader extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
-            countLabel,
+            badgeLabel,
             style: textTheme.labelSmall?.copyWith(
               color: colorScheme.onPrimaryContainer,
               fontWeight: FontWeight.w600,
@@ -370,33 +435,59 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-/// Reusable card widget displaying a single food post and its donor details.
+/// Reusable Material 3 card displaying a food post, donor info, expiry, and action.
 class _FoodPostCard extends StatelessWidget {
   final FoodPostModel post;
   final UserModel? donor;
   final double sampleDistanceKm;
+  final DateTime referenceTime;
   final VoidCallback onRequestTap;
 
   const _FoodPostCard({
     required this.post,
     required this.donor,
     required this.sampleDistanceKm,
+    required this.referenceTime,
     required this.onRequestTap,
   });
+
+  bool get _isExpired {
+    return post.status.toLowerCase() == 'expired' ||
+        post.expiryTime.isBefore(referenceTime);
+  }
+
+  String _formatExpiryLabel() {
+    final Duration remaining = post.expiryTime.difference(referenceTime);
+    if (_isExpired || remaining.isNegative) {
+      return 'Expired';
+    }
+    final int hours = remaining.inHours;
+    final int minutes = remaining.inMinutes.remainder(60);
+    if (hours > 0) {
+      return '${hours}h ${minutes}m left';
+    }
+    return '${minutes > 0 ? minutes : 1}m left';
+  }
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final String resolvedDonorName = donor?.name ?? post.donorName;
+    final bool expired = _isExpired;
+    final String displayStatus = expired ? 'expired' : post.status;
 
     return Card(
       elevation: 0,
-      color: colorScheme.surface,
+      color: expired
+          ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.45)
+          : colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+          color: expired
+              ? colorScheme.outlineVariant.withValues(alpha: 0.5)
+              : colorScheme.outlineVariant.withValues(alpha: 0.75),
         ),
       ),
       child: Padding(
@@ -412,11 +503,18 @@ class _FoodPostCard extends StatelessWidget {
                     post.title,
                     style: textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
+                      color: expired
+                          ? colorScheme.onSurfaceVariant
+                          : colorScheme.onSurface,
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                _StatusBadge(status: post.status, colorScheme: colorScheme),
+                _StatusBadge(
+                  status: displayStatus,
+                  isExpired: expired,
+                  colorScheme: colorScheme,
+                ),
               ],
             ),
             const SizedBox(height: 10),
@@ -427,14 +525,22 @@ class _FoodPostCard extends StatelessWidget {
                 _InfoChip(
                   icon: Icons.restaurant_menu_outlined,
                   label: 'Qty: ${post.quantity}',
+                  isMuted: expired,
                 ),
                 _InfoChip(
                   icon: Icons.person_outline,
                   label: 'Donor: $resolvedDonorName',
+                  isMuted: expired,
                 ),
                 _InfoChip(
                   icon: Icons.near_me_outlined,
                   label: '${sampleDistanceKm.toStringAsFixed(1)} km (sample)',
+                  isMuted: expired,
+                ),
+                _InfoChip(
+                  icon: Icons.schedule_outlined,
+                  label: _formatExpiryLabel(),
+                  isMuted: expired,
                 ),
               ],
             ),
@@ -442,9 +548,14 @@ class _FoodPostCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: onRequestTap,
-                icon: const Icon(Icons.fastfood_outlined, size: 18),
-                label: const Text('Request Food'),
+                onPressed: expired ? null : onRequestTap,
+                icon: Icon(
+                  expired ? Icons.block_outlined : Icons.fastfood_outlined,
+                  size: 18,
+                ),
+                label: Text(
+                  expired ? 'Expired — Unavailable' : 'Accept / Request Food',
+                ),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
@@ -460,13 +571,15 @@ class _FoodPostCard extends StatelessWidget {
   }
 }
 
-/// Small pill badge displaying the availability status of a food post.
+/// Pill badge showing whether a food post is available or expired.
 class _StatusBadge extends StatelessWidget {
   final String status;
+  final bool isExpired;
   final ColorScheme colorScheme;
 
   const _StatusBadge({
     required this.status,
+    required this.isExpired,
     required this.colorScheme,
   });
 
@@ -476,16 +589,23 @@ class _StatusBadge extends StatelessWidget {
         ? 'Available'
         : '${status[0].toUpperCase()}${status.substring(1)}';
 
+    final Color backgroundColor = isExpired
+        ? colorScheme.errorContainer
+        : colorScheme.primaryContainer;
+    final Color foregroundColor = isExpired
+        ? colorScheme.onErrorContainer
+        : colorScheme.onPrimaryContainer;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: colorScheme.primaryContainer,
+        color: backgroundColor,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         displayLabel,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: colorScheme.onPrimaryContainer,
+          color: foregroundColor,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -493,14 +613,16 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
-/// Compact icon + text label used inside each [_FoodPostCard].
+/// Compact icon + text metadata chip used inside [_FoodPostCard].
 class _InfoChip extends StatelessWidget {
   final IconData icon;
   final String label;
+  final bool isMuted;
 
   const _InfoChip({
     required this.icon,
     required this.label,
+    this.isMuted = false,
   });
 
   @override
@@ -513,7 +635,7 @@ class _InfoChip extends StatelessWidget {
         Icon(
           icon,
           size: 16,
-          color: colorScheme.primary,
+          color: isMuted ? colorScheme.onSurfaceVariant : colorScheme.primary,
         ),
         const SizedBox(width: 5),
         Text(
