@@ -1,7 +1,9 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/food_post_model.dart';
 import '../models/user_model.dart';
+import '../services/auth_service.dart';
 
 /// Presentation-only wrapper pairing a [FoodPostModel] with sample distance
 /// metadata until GPS and backend distance calculation are implemented.
@@ -220,11 +222,51 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  /// Confirms and signs the current user out of Firebase Authentication.
+  Future<void> _confirmAndSignOut(BuildContext context) async {
+    final bool? shouldSignOut = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('Sign Out'),
+          content: const Text('Are you sure you want to sign out of FoodShare?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Sign Out'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldSignOut != true) return;
+
+    try {
+      await AuthService().signOut();
+    } on AuthFailureException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final DateTime now = DateTime.now();
     final List<_SampleFoodListing> sampleListings = _buildSampleListings(now);
+    final User? currentUser = AuthService().currentUser;
+    final String accountTitle =
+        (currentUser?.displayName?.trim().isNotEmpty ?? false)
+        ? currentUser!.displayName!.trim()
+        : 'FoodShare Member';
+    final String accountSubtitle = currentUser?.email ?? 'Signed in';
 
     return Scaffold(
       appBar: AppBar(
@@ -292,6 +334,51 @@ class HomeScreen extends StatelessWidget {
             onPressed: () {},
             tooltip: 'Notifications (preview only)',
             icon: const Icon(Icons.notifications_outlined),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'Account',
+            icon: const Icon(Icons.account_circle_outlined),
+            onSelected: (String value) {
+              if (value == 'sign_out') {
+                _confirmAndSignOut(context);
+              }
+            },
+            itemBuilder: (BuildContext menuContext) => [
+              PopupMenuItem<String>(
+                enabled: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      accountTitle,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    Text(
+                      accountSubtitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const PopupMenuDivider(),
+              const PopupMenuItem<String>(
+                value: 'sign_out',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout_outlined, size: 18),
+                    SizedBox(width: 8),
+                    Text('Sign Out'),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(width: 4),
         ],

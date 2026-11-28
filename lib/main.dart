@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_core/firebase_core.dart';
 
-import 'screens/home_screen.dart';
+import 'widgets/auth_gate.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,7 +26,7 @@ class FoodShareApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: const Color(0xFFF6FAF6),
       ),
-      home: const HomeScreen(),
+      home: const AuthGate(),
     );
   }
 }
