@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
 
@@ -13,6 +13,7 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController =
@@ -28,6 +29,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _phoneController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -57,6 +59,7 @@ class _AuthScreenState extends State<AuthScreen> {
       if (_isSignUpMode) {
         await _authService.signUpWithEmailAndPassword(
           name: _nameController.text,
+          phone: _phoneController.text,
           email: _emailController.text,
           password: _passwordController.text,
         );
@@ -79,6 +82,17 @@ class _AuthScreenState extends State<AuthScreen> {
         });
       }
     }
+  }
+
+  String? _validatePhone(String? value) {
+    final String trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'Please enter your phone number.';
+    }
+    if (trimmed.length < 6) {
+      return 'Please enter a valid phone number.';
+    }
+    return null;
   }
 
   String? _validateEmail(String? value) {
@@ -166,6 +180,19 @@ class _AuthScreenState extends State<AuthScreen> {
                                   }
                                   return null;
                                 },
+                              ),
+                              const SizedBox(height: 14),
+                              TextFormField(
+                                controller: _phoneController,
+                                enabled: !_isSubmitting,
+                                keyboardType: TextInputType.phone,
+                                textInputAction: TextInputAction.next,
+                                decoration: const InputDecoration(
+                                  labelText: 'Phone Number',
+                                  prefixIcon: Icon(Icons.phone_outlined),
+                                  border: OutlineInputBorder(),
+                                ),
+                                validator: _validatePhone,
                               ),
                               const SizedBox(height: 14),
                             ],
@@ -380,10 +407,7 @@ class _ErrorBanner extends StatelessWidget {
   final String message;
   final ColorScheme colorScheme;
 
-  const _ErrorBanner({
-    required this.message,
-    required this.colorScheme,
-  });
+  const _ErrorBanner({required this.message, required this.colorScheme});
 
   @override
   Widget build(BuildContext context) {

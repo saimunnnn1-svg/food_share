@@ -1,9 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../models/food_post_model.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
+import 'profile_screen.dart';
 
 /// Presentation-only wrapper pairing a [FoodPostModel] with sample distance
 /// metadata until GPS and backend distance calculation are implemented.
@@ -148,7 +149,9 @@ class HomeScreen extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Demo: Your interest in ${post.title} has been recorded.'),
+          content: Text(
+            'Demo: Your interest in ${post.title} has been recorded.',
+          ),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
         ),
@@ -229,7 +232,9 @@ class HomeScreen extends StatelessWidget {
       builder: (BuildContext dialogContext) {
         return AlertDialog(
           title: const Text('Sign Out'),
-          content: const Text('Are you sure you want to sign out of FoodShare?'),
+          content: const Text(
+            'Are you sure you want to sign out of FoodShare?',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -329,7 +334,6 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
         actions: [
-          // Visual-only placeholder until notifications are implemented.
           IconButton(
             onPressed: () {},
             tooltip: 'Notifications (preview only)',
@@ -339,7 +343,13 @@ class HomeScreen extends StatelessWidget {
             tooltip: 'Account',
             icon: const Icon(Icons.account_circle_outlined),
             onSelected: (String value) {
-              if (value == 'sign_out') {
+              if (value == 'profile') {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ProfileScreen(),
+                  ),
+                );
+              } else if (value == 'sign_out') {
                 _confirmAndSignOut(context);
               }
             },
@@ -368,6 +378,16 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
               const PopupMenuDivider(),
+              const PopupMenuItem<String>(
+                value: 'profile',
+                child: Row(
+                  children: [
+                    Icon(Icons.person_outline, size: 18),
+                    SizedBox(width: 8),
+                    Text('My Profile'),
+                  ],
+                ),
+              ),
               const PopupMenuItem<String>(
                 value: 'sign_out',
                 child: Row(
@@ -405,9 +425,8 @@ class HomeScreen extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   'Sample listings for UI preview — not connected to live Firebase data.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colorScheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 12),
                 for (final item in sampleListings) ...[
@@ -691,10 +710,8 @@ class _StatusBadge extends StatelessWidget {
       ),
       child: Text(
         displayLabel,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: foregroundColor,
-          fontWeight: FontWeight.w700,
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: foregroundColor, fontWeight: FontWeight.w700),
       ),
     );
   }

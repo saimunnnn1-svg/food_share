@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 /// User-friendly exception thrown when a Firebase Authentication action fails.
@@ -10,12 +11,14 @@ class AuthFailureException implements Exception {
   String toString() => message;
 }
 
-/// Handles Firebase Email/Password authentication and auth state updates.
+/// Handles Firebase Email/Password authentication and user profile persistence.
 class AuthService {
   final FirebaseAuth _firebaseAuth;
+  final FirebaseFirestore _firestore;
 
-  AuthService({FirebaseAuth? firebaseAuth})
-    : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance;
+  AuthService({FirebaseAuth? firebaseAuth, FirebaseFirestore? firestore})
+    : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
+      _firestore = firestore ?? FirebaseFirestore.instance;
 
   /// Emits the current [User] whenever the sign-in state changes.
   Stream<User?> get authStateChanges => _firebaseAuth.authStateChanges();
@@ -42,9 +45,10 @@ class AuthService {
     }
   }
 
-  /// Creates a new user account using [name], [email], and [password].
+  /// Creates a new user account and saves initial profile data in Firestore.
   Future<UserCredential> signUpWithEmailAndPassword({
     required String name,
+    required String phone,
     required String email,
     required String password,
   }) async {
@@ -56,19 +60,37 @@ class AuthService {
           );
 
       final String trimmedName = name.trim();
+      final String trimmedPhone = phone.trim();
+      final String trimmedEmail = email.trim();
       final User? createdUser = credential.user;
-      if (trimmedName.isNotEmpty && createdUser != null) {
-        try {
-          await createdUser.updateDisplayName(trimmedName);
-          await createdUser.reload();
-        } catch (_) {
-          // Account creation already succeeded; ignore display name sync errors.
+
+      if (createdUser != null) {
+        if (trimmedName.isNotEmpty) {
+          try {
+            await createdUser.updateDisplayName(trimmedName);
+            await createdUser.reload();
+          } catch (_) {
+            // Account creation already succeeded; ignore display name sync errors.
+          }
         }
+
+        await _firestore.collection('users').doc(createdUser.uid).set({
+          'uid': createdUser.uid,
+          'name': trimmedName,
+          'phone': trimmedPhone,
+          'email': trimmedEmail,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
       }
 
       return credential;
     } on FirebaseAuthException catch (e) {
       throw AuthFailureException(_mapAuthError(e));
+    } on FirebaseException catch (e) {
+      throw AuthFailureException(
+        e.message ?? 'Account created, but failed to save profile data.',
+      );
     } catch (_) {
       throw const AuthFailureException(
         'Unable to create your account right now. Please try again.',
