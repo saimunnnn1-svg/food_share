@@ -98,6 +98,30 @@ class AuthService {
     }
   }
 
+  /// Saves or updates the user's latitude and longitude in Firestore.
+  Future<void> saveUserLocation({
+    required String uid,
+    required double lat,
+    required double lng,
+  }) async {
+    try {
+      await _firestore.collection('users').doc(uid).set({
+        'lat': lat,
+        'lng': lng,
+        'locationUpdatedAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } on FirebaseException catch (e) {
+      throw AuthFailureException(
+        e.message ?? 'Failed to save your location. Please try again.',
+      );
+    } catch (_) {
+      throw const AuthFailureException(
+        'Unable to save location right now. Please try again.',
+      );
+    }
+  }
+
   /// Signs out the current user from Firebase Authentication.
   Future<void> signOut() async {
     try {

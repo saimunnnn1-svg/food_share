@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
+import '../services/location_service.dart';
+import '../services/seed_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -15,10 +17,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
+
   final _authService = AuthService();
+  final _locationService = LocationService();
+  final _seedService = SeedService();
 
   bool _isSaving = false;
+  bool _isUpdatingLocation = false;
+  bool _isSeedingUsers = false;
   bool _initialized = false;
+
+  bool get _isBusy => _isSaving || _isUpdatingLocation || _isSeedingUsers;
 
   @override
   void dispose() {
@@ -27,6 +36,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
+  void _showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // Save profile information.
   Future<void> _saveProfile(User user, String email) async {
     if (_formKey.currentState?.validate() != true) return;
 
@@ -45,25 +63,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }, SetOptions(merge: true));
 
       // Sync Firebase Authentication display name.
-      // Firestore data remains saved even if this sync fails.
       try {
         await user.updateDisplayName(trimmedName);
         await user.reload();
       } catch (_) {
-        // Ignore display name synchronization errors.
+        // Firestore profile is already saved.
       }
 
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile updated successfully.')),
-      );
+      _showMessage('Profile updated successfully.');
     } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to update profile: $e')));
+      _showMessage('Failed to update profile: $e');
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -71,6 +80,69 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  // Update user's current location.
+  Future<void> _updateLocation(User user) async {
+    setState(() => _isUpdatingLocation = true);
+
+    try {
+      final position = await _locationService.getCurrentLocation();
+
+      await _authService.saveUserLocation(
+        uid: user.uid,
+        lat: position.latitude,
+        lng: position.longitude,
+      );
+
+      _showMessage(
+        'Location saved: '
+        '${position.latitude.toStringAsFixed(6)}, '
+        '${position.longitude.toStringAsFixed(6)}',
+      );
+    } catch (e) {
+      _showMessage('Failed to update location: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isUpdatingLocation = false);
+      }
+    }
+  }
+
+  // Create 20 dummy neighbor users for testing.
+  Future<void> _seedDummyUsers(Map<String, dynamic> userData) async {
+    setState(() => _isSeedingUsers = true);
+
+    try {
+      final rawLat = userData['lat'];
+      final rawLng = userData['lng'];
+
+      double? baseLat = rawLat is num ? rawLat.toDouble() : null;
+
+      double? baseLng = rawLng is num ? rawLng.toDouble() : null;
+
+      // Get current location if saved coordinates are unavailable.
+      if (baseLat == null || baseLng == null) {
+        final position = await _locationService.getCurrentLocation();
+
+        baseLat = position.latitude;
+        baseLng = position.longitude;
+      }
+
+      await _seedService.seedDummyUsers(baseLat: baseLat, baseLng: baseLng);
+
+      _showMessage(
+        'Seeded 20 dummy users '
+        '(dummy_user_01 to dummy_user_20).',
+      );
+    } catch (e) {
+      _showMessage('Failed to seed dummy users: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isSeedingUsers = false);
+      }
+    }
+  }
+
+  // Logout current user.
   Future<void> _logout() async {
     try {
       await _authService.signOut();
@@ -79,10 +151,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Logout failed: $e')));
+      _showMessage('Logout failed: $e');
     }
   }
 
@@ -105,10 +174,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           IconButton(
             icon: const Icon(Icons.logout),
             tooltip: 'Logout',
-            onPressed: _logout,
+            onPressed: _isBusy ? null : _logout,
           ),
         ],
       ),
+
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: docRef.snapshots(),
         builder: (context, snapshot) {
@@ -124,14 +194,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final Map<String, dynamic> data =
               snapshot.data?.data() ?? <String, dynamic>{};
 
-          final String email = (data['email'] as String?) ?? (user.email ?? '');
+          final String email = data['email'] is String
+              ? data['email'] as String
+              : (user.email ?? '');
+
+          final rawLat = data['lat'];
+          final rawLng = data['lng'];
+
+          final double? savedLat = rawLat is num ? rawLat.toDouble() : null;
+
+          final double? savedLng = rawLng is num ? rawLng.toDouble() : null;
 
           // Initialize controllers only once.
           if (!_initialized && snapshot.hasData) {
-            _nameController.text =
-                (data['name'] as String?) ?? (user.displayName ?? '');
+            _nameController.text = data['name'] is String
+                ? data['name'] as String
+                : (user.displayName ?? '');
 
-            _phoneController.text = (data['phone'] as String?) ?? '';
+            _phoneController.text = data['phone'] is String
+                ? data['phone'] as String
+                : '';
 
             _initialized = true;
           }
@@ -166,9 +248,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   const SizedBox(height: 24),
 
+                  // Full Name
                   TextFormField(
                     controller: _nameController,
-                    enabled: !_isSaving,
+                    enabled: !_isBusy,
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
                       labelText: 'Full Name',
@@ -186,9 +269,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   const SizedBox(height: 14),
 
+                  // Phone Number
                   TextFormField(
                     controller: _phoneController,
-                    enabled: !_isSaving,
+                    enabled: !_isBusy,
                     keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(
                       labelText: 'Phone Number',
@@ -206,10 +290,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   const SizedBox(height: 24),
 
+                  // Save Profile Button
                   FilledButton(
-                    onPressed: _isSaving
-                        ? null
-                        : () => _saveProfile(user, email),
+                    onPressed: _isBusy ? null : () => _saveProfile(user, email),
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
@@ -232,6 +315,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               fontSize: 15,
                             ),
                           ),
+                  ),
+
+                  const SizedBox(height: 24),
+                  const Divider(),
+                  const SizedBox(height: 12),
+
+                  // Location and Test Data Section
+                  Text(
+                    'Location & Test Data',
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  Text(
+                    savedLat != null && savedLng != null
+                        ? 'Saved Location: '
+                              '${savedLat.toStringAsFixed(6)}, '
+                              '${savedLng.toStringAsFixed(6)}'
+                        : 'Saved Location: Not set yet',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // Update Location Button
+                  ElevatedButton.icon(
+                    onPressed: _isBusy ? null : () => _updateLocation(user),
+                    icon: const Icon(Icons.my_location),
+                    label: Text(
+                      _isUpdatingLocation
+                          ? 'Saving Location...'
+                          : 'Update Current Location',
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  // Seed Dummy Users Button
+                  OutlinedButton.icon(
+                    onPressed: _isBusy ? null : () => _seedDummyUsers(data),
+                    icon: const Icon(Icons.group_add),
+                    label: Text(
+                      _isSeedingUsers
+                          ? 'Seeding 20 Users...'
+                          : 'Seed 20 Dummy Users',
+                    ),
                   ),
                 ],
               ),
